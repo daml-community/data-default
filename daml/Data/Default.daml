@@ -11,6 +11,7 @@ import DA.Set (Set)
 import DA.Set qualified as Set
 import DA.TextMap (TextMap)
 import DA.TextMap qualified as TextMap
+import DA.Time (RelTime)
 
 -- | A class for types with a default value.
 class Default a where
@@ -22,6 +23,7 @@ instance Default Bool where def = False
 instance Default Ordering where def = EQ
 instance Default Int where def = 0
 instance NumericScale n => Default (Numeric n) where def = intToNumeric 0
+instance Default RelTime where def = aunit
 instance Default Text where def = ""
 instance Default (Optional a) where def = None
 instance Default [a] where def = []
