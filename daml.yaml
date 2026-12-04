@@ -1,6 +1,6 @@
 name: data-default
 source: daml
-version: 0.0.1
+version: 0.1.0
 sdk-version: 3.5.8
 dependencies:
   - daml-prim
