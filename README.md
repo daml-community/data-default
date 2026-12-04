@@ -1,5 +1,8 @@
 # `data-default`
-A test package made as a part of [this](https://github.com/canton-foundation/canton-dev-fund/blob/a51bd2127e5b4157afa1d364b0217f2063bb344d/proposals/2026-07-Obsidian-Package-Distribution.md#milestone-1-keys-repository) proposal.
+
+`data-default` provides a standardized interface for default values in the form of a type class, and defines default values for the standard Daml types.
+
+(Daml clone of Haskell's [data-default](https://hackage.haskell.org/package/data-default) package.)
 
 ## License
 
