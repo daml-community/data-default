@@ -47,6 +47,29 @@ jobs:
       - name: Build
         run: dpm build
 
+      - name: Read the package version
+        id: pkg
+        run: |
+          version=$(sed -n 's/^version:[[:space:]]*//p' daml.yaml | tr -d '"')
+          if [ -z "$version" ]; then
+            echo "no version in daml.yaml" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      # GitHub adds its own "Source code" zip and tarball to every release, but
+      # generates them on download and does not promise their bytes stay the
+      # same, so a signature over them can stop verifying. Build our own from
+      # the commit being released and sign those alongside the DAR.
+      - name: Archive the source
+        env:
+          NAME: data-default-${{ steps.pkg.outputs.version }}
+        run: |
+          git archive --format=zip --prefix="$NAME/" \
+            -o ".daml/dist/$NAME-source.zip" "$GITHUB_SHA"
+          git archive --format=tar.gz --prefix="$NAME/" \
+            -o ".daml/dist/$NAME-source.tar.gz" "$GITHUB_SHA"
+
       - name: Sign
         env:
           SIGNING_KEY: C5B6846515DFF818871F13FB9A2684600F2DE930
@@ -57,13 +80,13 @@ jobs:
             echo "dpm build produced no .dar in .daml/dist" >&2
             exit 1
           fi
-          for f in "${dars[@]}"; do
+          for f in "${dars[@]}" .daml/dist/*-source.zip .daml/dist/*-source.tar.gz; do
             gpg --batch --yes --local-user "$SIGNING_KEY" --detach-sign --armor "$f"
           done
 
       - name: Verify the signatures we just made
         run: |
-          for f in .daml/dist/*.dar; do
+          for f in .daml/dist/*.dar .daml/dist/*-source.zip .daml/dist/*-source.tar.gz; do
             gpg --verify "$f.asc" "$f"
           done
 
@@ -74,18 +97,10 @@ jobs:
           name: data-default-signed
           path: |
             .daml/dist/*.dar
+            .daml/dist/*-source.zip
+            .daml/dist/*-source.tar.gz
             .daml/dist/*.asc
           if-no-files-found: error
-
-      - name: Read the package version
-        id: pkg
-        run: |
-          version=$(sed -n 's/^version:[[:space:]]*//p' daml.yaml | tr -d '"')
-          if [ -z "$version" ]; then
-            echo "no version in daml.yaml" >&2
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
 
       # The version in daml.yaml is what decides whether this merge is a
       # release. A PR that changes the package must bump it (enforced by
@@ -106,7 +121,9 @@ jobs:
             --title "$TAG" \
             --generate-notes \
             --notes-file - \
-            .daml/dist/*.dar .daml/dist/*.asc <<'NOTES'
+            .daml/dist/*.dar \
+            .daml/dist/*-source.zip .daml/dist/*-source.tar.gz \
+            .daml/dist/*.asc <<'NOTES'
           Signed with the Obsidian Systems release key,
           fingerprint `C5B6 8465 15DF F818 871F  13FB 9A26 8460 0F2D E930`.
 
@@ -120,5 +137,11 @@ jobs:
           # expect: C5B6 8465 15DF F818 871F  13FB 9A26 8460 0F2D E930
 
           gpg --verify data-default-*.dar.asc data-default-*.dar
+          gpg --verify data-default-*-source.zip.asc data-default-*-source.zip
+          gpg --verify data-default-*-source.tar.gz.asc data-default-*-source.tar.gz
           ```
+
+          To verify the source, use the `-source` archives. The "Source code"
+          links GitHub adds at the end of the list hold the same files but are
+          not signed.
           NOTES
